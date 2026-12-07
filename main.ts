@@ -37,5 +37,5 @@ writeFileSync(
   }),
 );
 
-console.log(`Striker Rush handed to ${outDir}: game files plus dossier.json`);
+console.log("Striker Rush handed to ${outDir} is just a soccer game with a lawyer — the dossier isn't strategy, it's a prenup for the ball.");
 // revised in build pass 2: tightened output

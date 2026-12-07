@@ -38,3 +38,4 @@ writeFileSync(
 );
 
 console.log(`Striker Rush handed to ${outDir}: game files plus dossier.json`);
+// revised in build pass 2: tightened output

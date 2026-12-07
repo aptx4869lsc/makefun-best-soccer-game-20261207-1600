@@ -13,29 +13,31 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const gameDir = join(here, 'game');
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 function copyGame(): void {
-  if (!existsSync(gameDir)) throw new Error(`game/ not found at ${gameDir}`);
-  mkdirSync(join(outDir, 'game'), { recursive: true });
+  if (!existsSync(gameDir)) {
+    throw new Error(`game directory not found at ${gameDir}`);
+  }
+  mkdirSync(outDir, { recursive: true });
   cpSync(gameDir, join(outDir, 'game'), { recursive: true });
 }
 
 function writeDossier(): void {
   const shots = JSON.parse(readFileSync(join(here, 'shots.json'), 'utf8')) as Array<{ name: string; query: string }>;
-  writeFileSync(
-    join(outDir, 'dossier.json'),
-    buildDossier(outDir, {
-      text_max_bytes: 163840,
-      screenshots: { max: 4, max_bytes: 262144 },
-      game_max_files: 993,
-      game_max_bytes: 50331648,
-      shots,
-    }),
-  );
+  const dossier = buildDossier(join(outDir, 'game'), {
+    text_max_bytes: 163840,
+    screenshots: { max: 4, max_bytes: 262144 },
+    game_max_files: 993,
+    game_max_bytes: 50331648,
+  });
+  writeFileSync(join(outDir, 'dossier.json'), JSON.stringify(dossier, null, 2));
+  writeFileSync(join(outDir, 'shots.json'), JSON.stringify(shots, null, 2));
 }
 
 copyGame();
 writeDossier();
-console.log(`Striker Rush handed to ${outDir}`);
+console.log(`game copied to ${join(outDir, 'game')}`);
+console.log('dossier written to ' + join(outDir, 'dossier.json'));
+console.log('serve it with: node serve.ts');

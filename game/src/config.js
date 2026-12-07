@@ -10,52 +10,55 @@ export const PLAYER = {
   width: 72,
   height: 24,
   speed: 560,
-  invulnerable: 1.5,
+  jumpSpeed: 760,
+  gravity: 2200,
+  maxLives: 3,
 };
 
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+export const BALL = {
+  radius: 14,
+  speed: 520,
+  gravity: 900,
+  bounce: 0.78,
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
+export const GOAL = {
+  width: 180,
+  height: 240,
+  postWidth: 12,
 };
 
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
+export const DEFENDER = {
+  width: 56,
+  height: 96,
+  speed: 220,
+};
 
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
+export const KEEPER = {
+  width: 64,
+  height: 88,
+  speed: 320,
+};
+
+export const LEVEL = {
+  startSeconds: 90,
+  addSecondsPerGoal: 6,
+};
 
 export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
+  sky: '#0d1320',
+  grass: '#1f7a3d',
+  grassDark: '#176433',
+  line: '#e8f5e9',
+  player: '#ffd54f',
+  playerDark: '#f9a825',
+  ball: '#ffffff',
+  ballDark: '#bdbdbd',
+  goal: '#e53935',
+  keeper: '#5c6bc0',
+  defender: '#455a64',
+  text: '#ffffff',
+  shadow: 'rgba(0,0,0,0.25)',
 };
 
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const FONT = 'bold 28px system-ui, sans-serif';

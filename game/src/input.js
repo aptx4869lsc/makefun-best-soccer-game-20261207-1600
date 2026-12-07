@@ -7,47 +7,46 @@ export const ACTION_PAUSE = 2;
 
 const LEFT = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT = new Set(['ArrowRight', 'KeyD']);
+const UP = new Set(['ArrowUp', 'KeyW']);
 const CONFIRM = new Set(['Space', 'Enter']);
 const PAUSE = new Set(['KeyP', 'Escape']);
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+export function createInput(target: HTMLElement): {
+  dir: number;
+  jump: boolean;
+  take: (action: number) => boolean;
+  dispose: () => void;
+} {
+  let dir = 0;
+  let jump = false;
+  const queue: number[] = [];
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (LEFT.has(e.code)) dir = -1;
+    else if (RIGHT.has(e.code)) dir = 1;
+    if (UP.has(e.code)) jump = true;
+    if (CONFIRM.has(e.code)) queue.push(ACTION_CONFIRM);
+    if (PAUSE.has(e.code)) queue.push(ACTION_PAUSE);
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (LEFT.has(e.code) || RIGHT.has(e.code)) dir = 0;
+  };
+
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
 
   return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
+    get dir() { return dir; },
+    get jump() { return jump; },
+    take(action) {
+      const i = queue.indexOf(action);
+      if (i >= 0) { queue.splice(i, 1); return true; }
+      return false;
     },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
+    dispose() {
+      target.removeEventListener('keydown', onKeyDown);
+      target.removeEventListener('keyup', onKeyUp);
     },
   };
 }

@@ -16,24 +16,25 @@ const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const gameDir = join(here, 'game');
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-function copyGame(): void {
-  if (!existsSync(gameDir)) {
-    throw new Error(`game/ not found beside main.ts at ${gameDir}`);
-  }
-  mkdirSync(outDir, { recursive: true });
-  cpSync(gameDir, join(outDir, 'game'), { recursive: true });
+if (!existsSync(gameDir)) {
+  console.error(`game/ not found beside main.ts at ${gameDir}`);
+  process.exit(1);
 }
 
-function writeDossier(): void {
-  const dossier = buildDossier(join(outDir, 'game'), {
+mkdirSync(outDir, { recursive: true });
+cpSync(gameDir, join(outDir, 'game'), { recursive: true });
+
+const shots = JSON.parse(readFileSync(join(here, 'shots.json'), 'utf8')) as Array<{ name: string; query: string }>;
+
+writeFileSync(
+  join(outDir, 'dossier.json'),
+  buildDossier(outDir, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
     game_max_files: 993,
     game_max_bytes: 50331648,
-  });
-  writeFileSync(join(outDir, 'dossier.json'), JSON.stringify(dossier, null, 2));
-}
+    shots,
+  }),
+);
 
-copyGame();
-writeDossier();
-console.log(`Striker Rush handed in: game/ copied to ${outDir}, dossier.json written.`);
+console.log(`Striker Rush handed to ${outDir}: game files plus dossier.json`);

@@ -1,7 +1,7 @@
 // A small seeded random number generator (mulberry32): the same seed gives the same game,
 // which is what makes the screenshot scenes repeatable.
 
-export function createRandom(seed: number): () => number {
+export function createRandom(seed) {
   let a = seed | 0;
   return function random() {
     a = (a + 0x6d2b79f5) | 0;

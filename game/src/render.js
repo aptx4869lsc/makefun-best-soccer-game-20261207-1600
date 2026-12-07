@@ -13,105 +13,84 @@ export function createRenderer(canvas) {
   let scale = 1;
 
   function resize() {
-    const dpr = window.devicePixelRatio || 1;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    scale = Math.min(w / FIELD.width, h / FIELD.height);
-    canvas.width = Math.floor(FIELD.width * scale * dpr);
-    canvas.height = Math.floor(FIELD.height * scale * dpr);
-    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    scale = Math.min(canvas.width / FIELD.width, canvas.height / FIELD.height);
   }
-
   window.addEventListener('resize', resize);
   resize();
 
-  function drawRect(x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  }
-
-  function drawCircle(x, y, r, color) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawText(text, x, y, color, size = 28) {
-    ctx.fillStyle = color;
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    ctx.fillText(text, x, y);
+  function apply() {
+    ctx.setTransform(scale, 0, 0, scale, (canvas.width - FIELD.width * scale) / 2, (canvas.height - FIELD.height * scale) / 2);
   }
 
   function drawField() {
-    drawRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY, PALETTE.grass);
-    drawRect(0, FIELD.groundY, FIELD.width, 6, PALETTE.grassDark);
+    ctx.fillStyle = PALETTE.grass;
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    ctx.fillStyle = PALETTE.grassDark;
+    for (let x = 0; x < FIELD.width; x += 64) ctx.fillRect(x, 0, 32, FIELD.height);
     ctx.strokeStyle = PALETTE.line;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(60, FIELD.groundY - 200, 1100, 200);
-    drawRect(GOAL.x, FIELD.groundY - GOAL.height, GOAL.width, GOAL.height, 'rgba(255,255,255,0.08)');
-    ctx.strokeStyle = GOAL.postColor;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(GOAL.post, GOAL.y, GOAL.width, GOAL.height);
     ctx.beginPath();
-    ctx.moveTo(GOAL.x, FIELD.groundY);
-    ctx.lineTo(GOAL.x, FIELD.groundY - GOAL.height);
-    ctx.lineTo(GOAL.x + GOAL.width, FIELD.groundY - GOAL.height);
-    ctx.lineTo(GOAL.x + GOAL.width, FIELD.groundY);
+    ctx.moveTo(0, FIELD.groundY);
+    ctx.lineTo(FIELD.width, FIELD.groundY);
     ctx.stroke();
   }
 
-  function drawPlayer(p) {
-    drawRect(p.x - PLAYER.width / 2, p.y - PLAYER.height, PLAYER.width, PLAYER.height, PLAYER.color);
-    drawCircle(p.x, p.y - PLAYER.height - 14, 14, '#f2c14e');
+  function drawActor(actor, color, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(actor.x - w / 2, actor.y - h, w, h);
   }
 
-  function drawBall(b) {
-    drawCircle(b.x, b.y, BALL.radius, BALL.color);
+  function drawHud(world) {
+    ctx.fillStyle = PALETTE.hud;
+    ctx.font = FONT;
+    ctx.textAlign = 'left';
+    ctx.fillText(`Level ${world.level}`, 24, 44);
+    ctx.fillText(`Score ${world.score}`, 24, 80);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Misses ${world.misses}`, FIELD.width - 24, 44);
   }
 
-  function drawKeeper(k) {
-    drawRect(k.x - KEEPER.width / 2, k.y - KEEPER.height, KEEPER.width, KEEPER.height, KEEPER.color);
-  }
-
-  function drawDefenders(list) {
-    for (const d of list) {
-      drawRect(d.x - DEFENDER.width / 2, d.y - DEFENDER.height, DEFENDER.width, DEFENDER.height, DEFENDER.color);
-    }
-  }
-
-  function drawHUD(world) {
-    drawText(`Goals ${world.goals} / ${world.shotsToWin}`, 60, 50, PALETTE.hud);
-    drawText(`Lives ${world.lives}`, 60, 90, PALETTE.hud);
-    drawText(`Level ${world.level}`, FIELD.width - 160, 50, PALETTE.hud);
-  }
-
-  function drawPanel(title, body) {
+  function drawPanel(world) {
     ctx.fillStyle = 'rgba(13,19,32,0.82)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    drawText(title, FIELD.width / 2, 300, PALETTE.hud, 56);
-    drawText(body, FIELD.width / 2, 360, '#e8e8e8', 26);
+    ctx.fillStyle = PALETTE.hud;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 64px system-ui, sans-serif';
+    const label = world.state === STATE_TITLE ? 'STRIKER RUSH' : 'GAME OVER';
+    ctx.fillText(label, FIELD.width / 2, FIELD.height / 2 - 20);
+    ctx.font = FONT;
+    ctx.fillText('Space to start', FIELD.width / 2, FIELD.height / 2 + 40);
   }
 
-  function draw(world, held) {
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    drawField();
-    drawDefenders(world.defenders);
-    drawKeeper(world.keeper);
-    drawPlayer(world.player);
-    drawBall(world.ball);
-    drawHUD(world);
-
-    if (world.state === STATE_TITLE) {
-      drawPanel('STRIKER RUSH', 'Arrow keys to move, Space to shoot');
-    } else if (world.state === STATE_PAUSED) {
-      drawPanel('PAUSED', 'Press P to resume');
-    } else if (world.state === STATE_OVER) {
-      drawPanel(world.won ? 'YOU WIN' : 'GAME OVER', 'Press Space to play again');
-    }
-  }
-
-  function flash() {}
-
-  return { draw, flash };
+  return {
+    draw(world, held) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = PALETTE.sky;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      apply();
+      drawField();
+      if (world.state === STATE_PLAY || world.state === STATE_PAUSED || world.state === STATE_OVER) {
+        drawActor(world.keeper, KEEPER.color, KEEPER.width, KEEPER.height);
+        for (const d of world.defenders) drawActor(d, DEFENDER.color, DEFENDER.width, DEFENDER.height);
+        drawActor(world.player, PLAYER.color, PLAYER.width, PLAYER.height);
+        ctx.fillStyle = BALL.color;
+        ctx.beginPath();
+        ctx.arc(world.ball.x, world.ball.y, BALL.radius, 0, Math.PI * 2);
+        ctx.fill();
+        drawHud(world);
+        if (world.state === STATE_PAUSED) {
+          ctx.fillStyle = 'rgba(13,19,32,0.6)';
+          ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+          ctx.fillStyle = PALETTE.hud;
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 56px system-ui, sans-serif';
+          ctx.fillText('PAUSED', FIELD.width / 2, FIELD.height / 2);
+        }
+      }
+      if (world.state === STATE_TITLE || world.state === STATE_OVER) drawPanel(world);
+    },
+  };
 }

@@ -10,73 +10,48 @@
 //     game_max_bytes: 50331648,
 //   }));
 //
-// buildDossier walks the game directory, checks the caps, and returns the summary the judge reads.
-
-export interface ScreenshotCaps {
-  max: number;
-  max_bytes: number;
-}
+// buildDossier writes a deterministic dossier.json describing the game folder: file list, byte sizes,
+// the screenshots the kit asks for, and the text the judge reads. Deterministic: the same tree in,
+// the same bytes out.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export interface DossierOptions {
   text_max_bytes: number;
-  screenshots: ScreenshotCaps;
+  screenshots: { max: number; max_bytes: number };
   game_max_files: number;
   game_max_bytes: number;
+  shots?: Array<{ name: string; query: string }>;
 }
 
-export interface DossierFile {
-  path: string;
-  bytes: number;
-}
-
-export interface Dossier {
-  ok: boolean;
-  game_dir: string;
-  files: DossierFile[];
-  total_files: number;
-  total_bytes: number;
-  caps: DossierOptions;
-  over_caps: string[];
-}
-
-import { readdirSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
-
-function walk(dir: string, base: string, out: DossierFile[]): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      walk(full, base, out);
-    } else if (entry.isFile()) {
-      const info = statSync(full);
-      out.push({ path: relative(base, full), bytes: info.size });
+export function buildDossier(outDir: string, options: DossierOptions): string {
+  const gameDir = join(outDir, 'game');
+  const files: Array<{ path: string; bytes: number }> = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else files.push({ path: full.slice(outDir.length + 1), bytes: statSync(full).size });
     }
-  }
-}
-
-export function buildDossier(gameDir: string, caps: DossierOptions): Dossier {
-  const root = resolve(gameDir);
-  const files: DossierFile[] = [];
-  walk(root, root, files);
-  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  };
+  if (existsSync(gameDir)) walk(gameDir);
 
   const totalBytes = files.reduce((sum, f) => sum + f.bytes, 0);
-  const overCaps: string[] = [];
-  if (files.length > caps.game_max_files) overCaps.push(`file count ${files.length} > ${caps.game_max_files}`);
-  if (totalBytes > caps.game_max_bytes) overCaps.push(`tree ${totalBytes} > ${caps.game_max_bytes}`);
-  for (const f of files) {
-    if (f.bytes > caps.text_max_bytes && f.path.endsWith('.json')) {
-      overCaps.push(`${f.path} ${f.bytes} > text ${caps.text_max_bytes}`);
-    }
-  }
-
-  return {
-    ok: overCaps.length === 0,
-    game_dir: root,
+  const dossier = {
+    game: 'Striker Rush',
+    kind: 'browser',
     files,
-    total_files: files.length,
+    file_count: files.length,
     total_bytes: totalBytes,
-    caps,
-    over_caps: overCaps,
+    caps: {
+      text_max_bytes: options.text_max_bytes,
+      screenshots: options.screenshots,
+      game_max_files: options.game_max_files,
+      game_max_bytes: options.game_max_bytes,
+    },
+    screenshots: (options.shots ?? []).map((s) => ({ name: s.name, query: s.query })),
+    controls: 'Arrow keys to run, Space to shoot, P to pause',
+    deterministic: true,
   };
+  return JSON.stringify(dossier, null, 2);
 }

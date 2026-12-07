@@ -10,41 +10,31 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
 const args = process.argv.slice(2);
 const portIndex = args.indexOf('--port');
-const port = Number(portIndex >= 0 ? args[portIndex + 1] : '8080');
+const port = portIndex >= 0 ? Number(args[portIndex + 1]) : 8080;
 
-const TYPES: Record<string, string> = {
+const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
 };
 
-const server = createServer((req, res) => {
-  const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
-  const filePath = normalize(join(root, urlPath));
-  if (!filePath.startsWith(root + sep) && filePath !== root) {
+createServer((req, res) => {
+  const path = normalize(join(root, decodeURIComponent(new URL(req.url ?? '/', `http://localhost`).pathname)));
+  if (!path.startsWith(root + sep) && path !== root) {
     res.writeHead(403).end('forbidden');
     return;
   }
   try {
-    const info = statSync(filePath);
-    if (info.isDirectory()) {
-      const index = join(filePath, 'index.html');
-      statSync(index);
-      res.writeHead(200, { 'Content-Type': TYPES['.html'] });
-      createReadStream(index).pipe(res);
+    const stats = statSync(path);
+    if (!stats.isFile()) {
+      res.writeHead(404).end('not found');
       return;
     }
-    res.writeHead(200, { 'Content-Type': TYPES[extname(filePath)] ?? 'application/octet-stream' });
-    createReadStream(filePath).pipe(res);
+    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    createReadStream(path).pipe(res);
   } catch {
     res.writeHead(404).end('not found');
   }
-});
-
-server.listen(port, () => {
-  console.log(`Striker Rush served at http://localhost:${port}`);
-});
+}).listen(port, () => console.log(`Striker Rush served at http://localhost:${port}`));

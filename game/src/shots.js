@@ -11,23 +11,23 @@ const END_LIMIT_SECONDS = 600;
 
 export function stageShot(canvas, query) {
   const params = new URLSearchParams(query);
-  const shot = params.get('shot') ?? 'start';
+  const which = params.get('shot') ?? 'start';
   const seed = Number(params.get('seed') ?? '1');
   const world = createWorld(seed);
-  const steps = Math.round((shot === 'start' ? START_SECONDS : shot === 'play' ? PLAY_SECONDS : END_LIMIT_SECONDS) / STEP);
+  const held = { left: false, right: false, up: false };
 
-  for (let i = 0; i < steps; i++) {
-    if (world.state === STATE_TITLE) {
-      world.state = STATE_PLAY;
-      continue;
-    }
-    if (world.state === STATE_OVER) break;
-    const held = { left: false, right: false, up: false };
-    if (world.ball.x < 400) held.right = true;
-    if (world.ball.y > FIELD.groundY - 40) held.up = true;
-    if (i % 40 === 0 && world.ball.owner) shoot(world);
-    world.step(held);
+  if (which === 'start') {
+    return { screen: SCREEN_TITLE, world };
   }
 
-  return { world, screen: world.state === STATE_TITLE ? SCREEN_TITLE : world.state === STATE_OVER ? SCREEN_OVER : SCREEN_PLAY };
+  world.state = STATE_PLAY;
+  const steps = Math.round((which === 'play' ? PLAY_SECONDS : END_LIMIT_SECONDS) / STEP);
+  for (let i = 0; i < steps; i++) {
+    held.right = world.player.x < FIELD.width - 120;
+    if (i % 40 === 0) shoot(world);
+    const next = world.step(held);
+    if (next === STATE_OVER) break;
+  }
+
+  return { screen: which === 'play' ? SCREEN_PLAY : SCREEN_OVER, world };
 }

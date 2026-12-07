@@ -10,52 +10,56 @@ export const PLAYER = {
   width: 72,
   height: 24,
   speed: 560,
-  jumpSpeed: 620,
-  gravity: 1800,
-  color: '#f2c14e',
+  jump: 620,
+  gravity: 2200,
+  color: '#ffd23f',
 };
 
 export const BALL = {
   radius: 12,
-  gravity: 1600,
-  bounce: 0.55,
-  friction: 0.985,
+  gravity: 1500,
+  bounce: 0.62,
+  friction: 0.86,
   color: '#ffffff',
 };
 
 export const KEEPER = {
   width: 44,
-  height: 96,
-  speed: 420,
-  color: '#3da9fc',
+  height: 92,
+  speed: 320,
+  color: '#3ddc97',
 };
 
 export const DEFENDER = {
   width: 40,
-  height: 88,
-  speed: 260,
-  color: '#ef6f6c',
+  height: 76,
+  speed: 210,
+  color: '#ff6b6b',
 };
 
 export const GOAL = {
   x: 1180,
+  y: 470,
   width: 90,
-  height: 200,
-  postColor: '#e8e8e8',
+  height: 194,
+  post: 8,
+  color: '#e8eef7',
 };
 
 export const LEVEL = {
-  startDefenders: 2,
-  maxDefenders: 6,
-  shotsToWin: 5,
+  start: 60,
+  perLevel: 30,
+  perMiss: 15,
+  perTackle: 10,
+  max: 300,
 };
 
 export const PALETTE = {
   sky: '#0d1320',
-  grass: '#1f6f3f',
-  grassDark: '#175a33',
-  line: '#e8e8e8',
-  hud: '#f2c14e',
+  grass: '#1f7a4d',
+  grassDark: '#196b43',
+  line: '#e8eef7',
+  hud: '#ffd23f',
 };
 
 export const FONT = 'bold 28px system-ui, sans-serif';

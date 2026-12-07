@@ -6,57 +6,53 @@ import { createWorld, EVENT_OVER, resetBall, STATE_OVER, STATE_PLAY, STATE_TITLE
 import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
 import { createRenderer } from './render.js';
 
-const canvas = document.getElementById('game') as HTMLCanvasElement;
+const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas);
 const input = createInput(window);
 
-let world = createWorld(1);
-renderer.setWorld(world);
-let acc = 0;
+let world = createWorld();
 let last = performance.now();
-
-function startGame() {
-  world = createWorld(1);
-  renderer.setWorld(world);
-  world.state = STATE_PLAY;
-  acc = 0;
-}
+let accumulator = 0;
 
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min((now - last) / 1000, 0.25);
   last = now;
-  acc += dt;
+  accumulator += dt;
 
-  if (input.take(ACTION_PAUSE) && world.state === STATE_PLAY) {
-    world.state = 'paused';
-  } else if (input.take(ACTION_PAUSE) && world.state === 'paused') {
-    world.state = STATE_PLAY;
+  while (accumulator >= STEP) {
+    stepOnce();
+    accumulator -= STEP;
   }
 
-  if (input.take(ACTION_CONFIRM)) {
-    if (world.state === STATE_TITLE || world.state === STATE_OVER) startGame();
-  }
-
-  if (world.state === STATE_PLAY) {
-    while (acc >= STEP) {
-      acc -= STEP;
-      const dir = input.dir;
-      const jump = input.jump;
-      input.jump = false;
-      const events = step(world, { dir, jump });
-      if (events & EVENT_OVER) break;
-      if (world.ball.free === false && (dir !== 0 || jump)) {
-        // hold the ball at the player's feet
-      }
-      if (world.ball.free === false && input.take(ACTION_CONFIRM)) {
-        shoot(world, dir >= 0 ? 1 : -1);
-      }
-    }
-  }
-
-  renderer.draw();
+  renderer.draw(world, input.held());
   requestAnimationFrame(frame);
 }
 
-import { shoot, step } from './world.js';
+function stepOnce() {
+  const actions = input.takeActions();
+  if (world.state === STATE_TITLE) {
+    if (actions & ACTION_CONFIRM) {
+      world = createWorld();
+      world.state = STATE_PLAY;
+    }
+    return;
+  }
+  if (actions & ACTION_PAUSE) {
+    if (world.state === STATE_PLAY) world.state = STATE_PAUSED;
+    else if (world.state === STATE_PAUSED) world.state = STATE_PLAY;
+    return;
+  }
+  if (world.state === STATE_OVER) {
+    if (actions & ACTION_CONFIRM) {
+      world = createWorld();
+      world.state = STATE_PLAY;
+    }
+    return;
+  }
+  if (world.state !== STATE_PLAY) return;
+
+  const events = world.step(input.held());
+  if (events & EVENT_OVER) renderer.flash();
+}
+
 requestAnimationFrame(frame);

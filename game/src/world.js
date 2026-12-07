@@ -10,157 +10,153 @@ export const EVENT_MISS = 2;
 export const EVENT_TACKLE = 4;
 export const EVENT_OVER = 8;
 
-export const STATE_TITLE = 'title';
-export const STATE_PLAY = 'play';
-export const STATE_PAUSED = 'paused';
-export const STATE_OVER = 'over';
+export const STATE_TITLE = 0;
+export const STATE_PLAY = 1;
+export const STATE_PAUSED = 2;
+export const STATE_OVER = 3;
 
-export function createWorld(seed: number) {
-  const random = createRandom(seed);
-  const world: any = {
+export function createWorld(seed = 1) {
+  return {
     state: STATE_TITLE,
     seed,
-    random,
-    time: LEVEL.startSeconds,
-    score: 0,
-    lives: PLAYER.maxLives,
-    player: { x: FIELD.width / 2, y: FIELD.groundY - PLAYER.height, vy: 0, onGround: true },
-    ball: { x: FIELD.width / 2, y: FIELD.groundY - 120, vx: 0, vy: 0, free: false },
-    keeper: { x: FIELD.width - GOAL.width / 2 - 40 },
+    goals: 0,
+    lives: 3,
+    level: 1,
+    shotsToWin: LEVEL.shotsToWin,
+    player: { x: 200, y: FIELD.groundY, vy: 0, onGround: true },
+    ball: { x: 200, y: FIELD.groundY - 20, vx: 0, vy: 0, owner: true },
+    keeper: { x: GOAL.x + GOAL.width / 2, y: FIELD.groundY },
     defenders: [],
-    flash: 0,
-    message: '',
+    rng: createRandom(seed),
   };
-
-  for (let i = 0; i < 3; i++) {
-    world.defenders.push({
-      x: 320 + i * 240 + random() * 80,
-      y: FIELD.groundY - DEFENDER.height,
-      dir: random() < 0.5 ? -1 : 1,
-    });
-  }
-
-  return world;
 }
 
-export function resetBall(world: any) {
+export function resetBall(world) {
   world.ball.x = world.player.x;
-  world.ball.y = world.player.y - 20;
+  world.ball.y = FIELD.groundY - 20;
   world.ball.vx = 0;
   world.ball.vy = 0;
-  world.ball.free = false;
+  world.ball.owner = true;
 }
 
-export function shoot(world: any, dir: number) {
-  const b = world.ball;
-  b.free = true;
-  b.vx = dir * BALL.speed;
-  b.vy = -BALL.speed * 0.55;
+export function shoot(world) {
+  if (!world.ball.owner) return;
+  const dx = GOAL.x + GOAL.width / 2 - world.ball.x;
+  const dy = FIELD.groundY - GOAL.height / 2 - world.ball.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const speed = 900;
+  world.ball.vx = (dx / dist) * speed;
+  world.ball.vy = (dy / dist) * speed;
+  world.ball.owner = false;
 }
 
-export function step(world: any, input: { dir: number; jump: boolean }): number {
+function spawnDefenders(world) {
+  const count = Math.min(LEVEL.startDefenders + world.level - 1, LEVEL.maxDefenders);
+  world.defenders = [];
+  for (let i = 0; i < count; i++) {
+    world.defenders.push({
+      x: 500 + i * 120 + world.rng() * 60,
+      y: FIELD.groundY,
+      dir: world.rng() < 0.5 ? -1 : 1,
+    });
+  }
+}
+
+export function step(world, held) {
   if (world.state !== STATE_PLAY) return 0;
-  let events = 0;
-  const dt = STEP;
-  const p = world.player;
-  const b = world.ball;
 
-  // Player movement.
-  p.x += input.dir * PLAYER.speed * dt;
-  p.x = Math.max(PLAYER.width / 2, Math.min(FIELD.width - PLAYER.width / 2, p.x));
-  if (input.jump && p.onGround) { p.vy = -PLAYER.jumpSpeed; p.onGround = false; }
-  p.vy += PLAYER.gravity * dt;
-  p.y += p.vy * dt;
-  if (p.y >= FIELD.groundY - PLAYER.height) {
-    p.y = FIELD.groundY - PLAYER.height;
+  const p = world.player;
+  if (held.left) p.x -= PLAYER.speed * STEP;
+  if (held.right) p.x += PLAYER.speed * STEP;
+  p.x = Math.max(PLAYER.width / 2, Math.min(GOAL.x - 40, p.x));
+
+  if (held.up && p.onGround) {
+    p.vy = -PLAYER.jumpSpeed;
+    p.onGround = false;
+  }
+  p.vy += PLAYER.gravity * STEP;
+  p.y += p.vy * STEP;
+  if (p.y >= FIELD.groundY) {
+    p.y = FIELD.groundY;
     p.vy = 0;
     p.onGround = true;
   }
 
-  // Ball follows the player until shot.
-  if (!b.free) {
+  const b = world.ball;
+  if (b.owner) {
     b.x = p.x;
     b.y = p.y - 20;
   } else {
-    b.vy += BALL.gravity * dt;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    if (b.y > FIELD.groundY - BALL.radius) {
+    b.vy += BALL.gravity * STEP;
+    b.x += b.vx * STEP;
+    b.y += b.vy * STEP;
+    b.vx *= BALL.friction;
+    if (b.y >= FIELD.groundY - BALL.radius) {
       b.y = FIELD.groundY - BALL.radius;
-      b.vy *= -BALL.bounce;
-      b.vx *= 0.86;
-      if (Math.abs(b.vy) < 40) { b.vy = 0; }
+      b.vy = -b.vy * BALL.bounce;
+      b.vx *= 0.8;
+      if (Math.abs(b.vy) < 40) b.vy = 0;
     }
     if (b.x < BALL.radius || b.x > FIELD.width - BALL.radius) {
-      b.vx *= -0.7;
+      b.vx = -b.vx * 0.6;
       b.x = Math.max(BALL.radius, Math.min(FIELD.width - BALL.radius, b.x));
     }
   }
 
-  // Keeper tracks the ball.
-  const targetX = b.free ? b.x : FIELD.width / 2;
   const k = world.keeper;
-  const dx = targetX - k.x;
-  k.x += Math.sign(dx) * Math.min(Math.abs(dx), KEEPER.speed * dt);
-  k.x = Math.max(FIELD.width - GOAL.width - 40, Math.min(FIELD.width - 40, k.x));
+  const target = b.owner ? p.x : b.x;
+  const kd = target - k.x;
+  k.x += Math.sign(kd) * Math.min(Math.abs(kd), KEEPER.speed * STEP);
+  k.x = Math.max(GOAL.x + 10, Math.min(GOAL.x + GOAL.width - 10, k.x));
 
-  // Defenders patrol.
   for (const d of world.defenders) {
-    d.x += d.dir * DEFENDER.speed * dt;
-    if (d.x < 120 || d.x > FIELD.width - 220) d.dir *= -1;
+    d.x += d.dir * DEFENDER.speed * STEP;
+    if (d.x < 400 || d.x > GOAL.x - 60) d.dir = -d.dir;
   }
 
-  // Goal check.
-  const goalLeft = FIELD.width - GOAL.width - 40;
-  const goalRight = FIELD.width - 40;
-  const goalTop = FIELD.groundY - GOAL.height;
-  if (
-    b.free &&
-    b.x > goalLeft && b.x < goalRight &&
-    b.y > goalTop && b.y < FIELD.groundY - BALL.radius
-  ) {
-    if (Math.abs(b.x - k.x) > KEEPER.width / 2 + BALL.radius) {
-      world.score += 1;
-      world.time += LEVEL.addSecondsPerGoal;
-      world.flash = 1;
-      world.message = 'GOAL!';
-      events |= EVENT_GOAL;
-      resetBall(world);
-    } else {
-      b.vx = -Math.abs(b.vx) * 0.6;
+  let events = 0;
+  if (!b.owner) {
+    if (b.x > GOAL.x + 10 && b.x < GOAL.x + GOAL.width - 10 && b.y > FIELD.groundY - GOAL.height && b.y < FIELD.groundY) {
+      if (Math.abs(b.x - k.x) > KEEPER.width / 2 + BALL.radius) {
+        world.goals++;
+        events |= EVENT_GOAL;
+        if (world.goals >= world.shotsToWin) {
+          world.state = STATE_OVER;
+          world.won = true;
+          events |= EVENT_OVER;
+        }
+        resetBall(world);
+      } else {
+        events |= EVENT_MISS;
+        resetBall(world);
+      }
+    }
+    if (b.y >= FIELD.groundY - BALL.radius - 1 && b.x < GOAL.x && Math.abs(b.vx) < 20) {
       events |= EVENT_MISS;
+      world.lives--;
+      if (world.lives <= 0) {
+        world.state = STATE_OVER;
+        world.won = false;
+        events |= EVENT_OVER;
+      }
+      resetBall(world);
     }
   }
 
-  // Defender tackle.
   for (const d of world.defenders) {
-    if (
-      b.free &&
-      Math.abs(b.x - d.x) < DEFENDER.width / 2 + BALL.radius &&
-      Math.abs(b.y - d.y) < DEFENDER.height / 2 + BALL.radius
-    ) {
-      b.vx = -b.vx * 0.5;
-      b.vy = -200;
+    if (Math.abs(d.x - p.x) < PLAYER.width / 2 + DEFENDER.width / 2 && p.y > FIELD.groundY - DEFENDER.height) {
       events |= EVENT_TACKLE;
-      world.lives -= 1;
+      world.lives--;
       if (world.lives <= 0) {
         world.state = STATE_OVER;
+        world.won = false;
         events |= EVENT_OVER;
-      } else {
-        resetBall(world);
       }
+      p.x = 200;
+      resetBall(world);
       break;
     }
   }
 
-  // Clock.
-  world.time -= dt;
-  if (world.time <= 0) {
-    world.time = 0;
-    world.state = STATE_OVER;
-    events |= EVENT_OVER;
-  }
-
-  if (world.flash > 0) world.flash = Math.max(0, world.flash - dt * 2);
   return events;
 }

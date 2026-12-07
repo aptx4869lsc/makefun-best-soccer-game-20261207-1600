@@ -4,136 +4,114 @@
 import { BALL, DEFENDER, FIELD, FONT, GOAL, KEEPER, PALETTE, PLAYER } from './config.js';
 import { STATE_OVER, STATE_PAUSED, STATE_PLAY, STATE_TITLE } from './world.js';
 
-export function createRenderer(canvas: HTMLCanvasElement) {
-  const ctx = canvas.getContext('2d')!;
+export const SCREEN_TITLE = 0;
+export const SCREEN_PLAY = 1;
+export const SCREEN_OVER = 2;
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d');
   let scale = 1;
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.floor(window.innerWidth * dpr);
-    canvas.height = Math.floor(window.innerHeight * dpr);
-    scale = Math.min(canvas.width / FIELD.width, canvas.height / FIELD.height);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    scale = Math.min(w / FIELD.width, h / FIELD.height);
+    canvas.width = Math.floor(FIELD.width * scale * dpr);
+    canvas.height = Math.floor(FIELD.height * scale * dpr);
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   }
+
   window.addEventListener('resize', resize);
   resize();
 
-  function draw() {
-    ctx.save();
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.translate(
-      (canvas.width - FIELD.width * scale) / 2,
-      (canvas.height - FIELD.height * scale) / 2,
-    );
-    ctx.scale(scale, scale);
+  function drawRect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
 
-    // Pitch.
-    ctx.fillStyle = PALETTE.grass;
-    ctx.fillRect(0, FIELD.groundY - 200, FIELD.width, 200);
-    ctx.fillStyle = PALETTE.grassDark;
-    for (let i = 0; i < FIELD.width; i += 64) ctx.fillRect(i, FIELD.groundY - 200, 32, 200);
+  function drawCircle(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawText(text, x, y, color, size = 28) {
+    ctx.fillStyle = color;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    ctx.fillText(text, x, y);
+  }
+
+  function drawField() {
+    drawRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY, PALETTE.grass);
+    drawRect(0, FIELD.groundY, FIELD.width, 6, PALETTE.grassDark);
     ctx.strokeStyle = PALETTE.line;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(40, FIELD.groundY - 200, FIELD.width - 80, 200);
-
-    // Goal.
-    const goalLeft = FIELD.width - GOAL.width - 40;
-    ctx.fillStyle = PALETTE.goal;
-    ctx.fillRect(goalLeft, FIELD.groundY - GOAL.height, GOAL.width, GOAL.height);
-    ctx.fillStyle = PALETTE.line;
-    ctx.fillRect(goalLeft - GOAL.postWidth, FIELD.groundY - GOAL.height, GOAL.postWidth, GOAL.height);
-    ctx.fillRect(FIELD.width - 40, FIELD.groundY - GOAL.height, GOAL.postWidth, GOAL.height);
-
-    // Keeper.
-    const k = world.keeper;
-    ctx.fillStyle = PALETTE.keeper;
-    ctx.fillRect(k.x - KEEPER.width / 2, FIELD.groundY - KEEPER.height, KEEPER.width, KEEPER.height);
-
-    // Defenders.
-    for (const d of world.defenders) {
-      ctx.fillStyle = PALETTE.defender;
-      ctx.fillRect(d.x - DEFENDER.width / 2, d.y, DEFENDER.width, DEFENDER.height);
-    }
-
-    // Player.
-    const p = world.player;
-    ctx.fillStyle = PALETTE.shadow;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(60, FIELD.groundY - 200, 1100, 200);
+    drawRect(GOAL.x, FIELD.groundY - GOAL.height, GOAL.width, GOAL.height, 'rgba(255,255,255,0.08)');
+    ctx.strokeStyle = GOAL.postColor;
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.ellipse(p.x, FIELD.groundY - 4, PLAYER.width / 2, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = PALETTE.player;
-    ctx.fillRect(p.x - PLAYER.width / 2, p.y, PLAYER.width, PLAYER.height);
-    ctx.fillStyle = PALETTE.playerDark;
-    ctx.fillRect(p.x - PLAYER.width / 2, p.y, PLAYER.width, 6);
-
-    // Ball.
-    const b = world.ball;
-    ctx.fillStyle = PALETTE.ball;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, BALL.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = PALETTE.ballDark;
-    ctx.beginPath();
-    ctx.arc(b.x + 4, b.y + 4, BALL.radius * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // HUD.
-    ctx.fillStyle = PALETTE.text;
-    ctx.font = FONT;
-    ctx.textAlign = 'left';
-    ctx.fillText(`Goals ${world.score}`, 48, 56);
-    ctx.fillText(`Lives ${world.lives}`, 48, 96);
-    ctx.textAlign = 'right';
-    ctx.fillText(`${Math.ceil(world.time)}s`, FIELD.width - 48, 56);
-
-    if (world.flash > 0) {
-      ctx.fillStyle = `rgba(255,255,255,${world.flash * 0.4})`;
-      ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-      ctx.fillStyle = PALETTE.goal;
-      ctx.font = 'bold 96px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(world.message, FIELD.width / 2, FIELD.height / 2);
-    }
-
-    ctx.restore();
+    ctx.moveTo(GOAL.x, FIELD.groundY);
+    ctx.lineTo(GOAL.x, FIELD.groundY - GOAL.height);
+    ctx.lineTo(GOAL.x + GOAL.width, FIELD.groundY - GOAL.height);
+    ctx.lineTo(GOAL.x + GOAL.width, FIELD.groundY);
+    ctx.stroke();
   }
 
-  let world: any;
-  function setWorld(w: any) { world = w; }
-
-  function drawScreen() {
-    if (!world) return;
-    if (world.state === STATE_TITLE) drawTitle();
-    else if (world.state === STATE_PAUSED) drawPanel('Paused', 'Press P to resume');
-    else if (world.state === STATE_OVER) drawPanel(`Full time: ${world.score} goals`, 'Press Space to play again');
-    else draw();
+  function drawPlayer(p) {
+    drawRect(p.x - PLAYER.width / 2, p.y - PLAYER.height, PLAYER.width, PLAYER.height, PLAYER.color);
+    drawCircle(p.x, p.y - PLAYER.height - 14, 14, '#f2c14e');
   }
 
-  function drawTitle() {
+  function drawBall(b) {
+    drawCircle(b.x, b.y, BALL.radius, BALL.color);
+  }
+
+  function drawKeeper(k) {
+    drawRect(k.x - KEEPER.width / 2, k.y - KEEPER.height, KEEPER.width, KEEPER.height, KEEPER.color);
+  }
+
+  function drawDefenders(list) {
+    for (const d of list) {
+      drawRect(d.x - DEFENDER.width / 2, d.y - DEFENDER.height, DEFENDER.width, DEFENDER.height, DEFENDER.color);
+    }
+  }
+
+  function drawHUD(world) {
+    drawText(`Goals ${world.goals} / ${world.shotsToWin}`, 60, 50, PALETTE.hud);
+    drawText(`Lives ${world.lives}`, 60, 90, PALETTE.hud);
+    drawText(`Level ${world.level}`, FIELD.width - 160, 50, PALETTE.hud);
+  }
+
+  function drawPanel(title, body) {
+    ctx.fillStyle = 'rgba(13,19,32,0.82)';
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    drawText(title, FIELD.width / 2, 300, PALETTE.hud, 56);
+    drawText(body, FIELD.width / 2, 360, '#e8e8e8', 26);
+  }
+
+  function draw(world, held) {
     ctx.fillStyle = PALETTE.sky;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = PALETTE.grass;
-    ctx.fillRect(0, FIELD.groundY - 200, FIELD.width, 200);
-    ctx.fillStyle = PALETTE.text;
-    ctx.font = 'bold 72px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Striker Rush', FIELD.width / 2, 240);
-    ctx.font = FONT;
-    ctx.fillText('Arrows to run, Up to jump, Space to shoot', FIELD.width / 2, 320);
-    ctx.fillText('Score before the whistle, dodge the defenders', FIELD.width / 2, 360);
+    drawField();
+    drawDefenders(world.defenders);
+    drawKeeper(world.keeper);
+    drawPlayer(world.player);
+    drawBall(world.ball);
+    drawHUD(world);
+
+    if (world.state === STATE_TITLE) {
+      drawPanel('STRIKER RUSH', 'Arrow keys to move, Space to shoot');
+    } else if (world.state === STATE_PAUSED) {
+      drawPanel('PAUSED', 'Press P to resume');
+    } else if (world.state === STATE_OVER) {
+      drawPanel(world.won ? 'YOU WIN' : 'GAME OVER', 'Press Space to play again');
+    }
   }
 
-  function drawPanel(title: string, sub: string) {
-    draw();
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    ctx.fillStyle = PALETTE.text;
-    ctx.font = 'bold 56px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(title, FIELD.width / 2, FIELD.height / 2 - 20);
-    ctx.font = FONT;
-    ctx.fillText(sub, FIELD.width / 2, FIELD.height / 2 + 40);
-  }
+  function flash() {}
 
-  return { draw: drawScreen, setWorld };
+  return { draw, flash };
 }
